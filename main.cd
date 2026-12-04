@@ -1,0 +1,348 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+class Program
+{
+    // ADIM 1-3: Poliklinikler, doktorlar ve saatler (diziler)
+    const int KONTENJAN = 8; // ADIM 8: Doktor başına günlük randevu sayısı
+
+    static string[] poliklinikler = { "Dahiliye", "Kardiyoloji", "Ortopedi" };
+    static string[] doktorlar = { "Dr. Ahmet Yılmaz", "Dr. Ayşe Demir", "Dr. Mehmet Kaya" };
+
+    // ADIM 9: Randevu saatleri (8 adet = kontenjan)
+    static string[] saatler = { "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "13:00", "13:30" };
+
+    // ADIM 4: Hasta bilgileri ayrı List yapılarında (aynı indeks = aynı hasta)
+    static List<string> hastaAdlari = new List<string>();
+    static List<int> hastaYaslari = new List<int>();
+    static List<int> hastaNumaralari = new List<int>();
+    static List<string> hastaPoliklinikleri = new List<string>();
+
+    // ADIM 5: Otomatik artan hasta numarası
+    static int sonrakiHastaNo = 1001;
+
+    // Çok boyutlu diziler: [poliklinik, saat]
+    // slotHasta: o saatteki hastanın numarası (0 = boş)
+    // slotDurum: 0 = boş, 1 = aktif, 2 = tamamlandı
+    static int[,] slotHasta = new int[3, KONTENJAN];
+    static int[,] slotDurum = new int[3, KONTENJAN];
+
+    // Rapor sayaçları
+    static int toplamRandevu = 0;
+    static int iptalEdilen = 0;
+    static int tamamlanan = 0;
+
+    static void Main()
+    {
+        Console.OutputEncoding = Encoding.UTF8;
+        Console.InputEncoding = Encoding.UTF8;
+
+        bool devam = true;
+        while (devam)
+        {
+            MenuGoster();
+            int secim = SayiOku("Seçiminiz: ", 1, 8);
+
+            // ADIM 6: switch-case ile menü yönetimi
+            switch (secim)
+            {
+                case 1: HastaKaydiOlustur(); break;
+                case 2: RandevuAl(); break;
+                case 3: RandevulariListele(); break;
+                case 4: HastaAra(); break;
+                case 5: RandevuIptalEt(); break;
+                case 6: SiradakiniCagir(); break;
+                case 7: GunlukRapor(); break;
+                case 8:
+                    Console.WriteLine("Çıkış yapılıyor. İyi günler!");
+                    devam = false;
+                    break;
+            }
+        }
+    }
+
+    static void MenuGoster()
+    {
+        Console.WriteLine("\n===== HASTANE RANDEVU SİSTEMİ =====");
+        Console.WriteLine("1- Hasta kaydı oluştur");
+        Console.WriteLine("2- Randevu al");
+        Console.WriteLine("3- Randevuları listele");
+        Console.WriteLine("4- Hasta numarasıyla arama yap");
+        Console.WriteLine("5- Randevu iptal et");
+        Console.WriteLine("6- Sıradaki hastayı çağır");
+        Console.WriteLine("7- Günlük raporu görüntüle");
+        Console.WriteLine("8- Çıkış");
+    }
+
+    // Geçerli bir sayı girilene kadar tekrar sorar (ADIM 7'nin temeli)
+    static int SayiOku(string mesaj, int min, int max)
+    {
+        while (true)
+        {
+            Console.Write(mesaj);
+            string giris = Console.ReadLine();
+            if (int.TryParse(giris, out int sayi) && sayi >= min && sayi <= max)
+            {
+                return sayi;
+            }
+            Console.WriteLine($"Geçersiz giriş! {min} ile {max} arasında bir sayı girin.");
+        }
+    }
+
+    static int PoliklinikSec()
+    {
+        Console.WriteLine("\nPoliklinikler:");
+        for (int i = 0; i < poliklinikler.Length; i++)
+        {
+            Console.WriteLine($"{i + 1}- {poliklinikler[i]} ({doktorlar[i]})");
+        }
+        return SayiOku("Poliklinik seçin: ", 1, poliklinikler.Length) - 1;
+    }
+
+    // Hasta numarasından List indeksini bulur, yoksa -1 döner
+    static int HastaIndeksiBul(int hastaNo)
+    {
+        for (int i = 0; i < hastaNumaralari.Count; i++)
+        {
+            if (hastaNumaralari[i] == hastaNo) return i;
+        }
+        return -1;
+    }
+
+    // Hastanın bu poliklinikte aktif randevusu varsa saat indeksini döner, yoksa -1
+    static int AktifRandevuBul(int poli, int hastaNo)
+    {
+        for (int s = 0; s < KONTENJAN; s++)
+        {
+            if (slotHasta[poli, s] == hastaNo && slotDurum[poli, s] == 1) return s;
+        }
+        return -1;
+    }
+
+    static string DurumMetni(int durum)
+    {
+        switch (durum)
+        {
+            case 1: return "Aktif";
+            case 2: return "Tamamlandı";
+            default: return "Boş";
+        }
+    }
+
+    // ADIM 7: Hasta kaydı + yaş kontrolü
+    static void HastaKaydiOlustur()
+    {
+        Console.WriteLine("\n--- Hasta Kaydı ---");
+        Console.Write("Ad Soyad: ");
+        string ad = Console.ReadLine().Trim();
+        if (ad == "")
+        {
+            Console.WriteLine("İsim boş olamaz!");
+            return;
+        }
+
+        int yas = SayiOku("Yaş (0-120): ", 0, 120);
+        int poli = PoliklinikSec();
+
+        hastaAdlari.Add(ad);
+        hastaYaslari.Add(yas);
+        hastaNumaralari.Add(sonrakiHastaNo);
+        hastaPoliklinikleri.Add(poliklinikler[poli]);
+
+        Console.WriteLine($"Kayıt tamamlandı. Hasta numaranız: {sonrakiHastaNo}");
+        sonrakiHastaNo++;
+    }
+
+    static void RandevuAl()
+    {
+        Console.WriteLine("\n--- Randevu Al ---");
+        int hastaNo = SayiOku("Hasta numarası: ", 1, int.MaxValue);
+        if (HastaIndeksiBul(hastaNo) == -1)
+        {
+            Console.WriteLine("Bu numarada bir hasta bulunamadı.");
+            return;
+        }
+
+        int poli = PoliklinikSec();
+
+        // ADIM 11: Aynı poliklinikte ikinci aktif randevuyu engelle
+        if (AktifRandevuBul(poli, hastaNo) != -1)
+        {
+            Console.WriteLine("Bu poliklinikte zaten aktif bir randevunuz var!");
+            return;
+        }
+
+        // Boş saat var mı?
+        bool bosVar = false;
+        Console.WriteLine($"\n{poliklinikler[poli]} - {doktorlar[poli]} saatleri:");
+        for (int s = 0; s < KONTENJAN; s++)
+        {
+            string durum = slotDurum[poli, s] == 0 ? "MÜSAİT" : "DOLU";
+            if (slotDurum[poli, s] == 0) bosVar = true;
+            Console.WriteLine($"{s + 1}- {saatler[s]}  [{durum}]");
+        }
+
+        if (!bosVar)
+        {
+            Console.WriteLine("Bu doktorun günlük kontenjanı dolu.");
+            return;
+        }
+
+        // ADIM 10: Dolu saat seçilirse tekrar sor
+        while (true)
+        {
+            int s = SayiOku("Saat seçin: ", 1, KONTENJAN) - 1;
+            if (slotDurum[poli, s] != 0)
+            {
+                Console.WriteLine("Bu saat dolu, başka bir saat seçin.");
+                continue;
+            }
+            slotHasta[poli, s] = hastaNo;
+            slotDurum[poli, s] = 1;
+            toplamRandevu++;
+            Console.WriteLine($"Randevu alındı: {poliklinikler[poli]} / {saatler[s]}");
+            break;
+        }
+    }
+
+    static void RandevulariListele()
+    {
+        Console.WriteLine("\n--- Tüm Randevular ---");
+        bool varMi = false;
+        for (int p = 0; p < poliklinikler.Length; p++)
+        {
+            for (int s = 0; s < KONTENJAN; s++)
+            {
+                if (slotDurum[p, s] != 0)
+                {
+                    varMi = true;
+                    int idx = HastaIndeksiBul(slotHasta[p, s]);
+                    Console.WriteLine($"{poliklinikler[p],-12} {saatler[s]}  {hastaAdlari[idx],-20} No:{slotHasta[p, s]}  [{DurumMetni(slotDurum[p, s])}]");
+                }
+            }
+        }
+        if (!varMi) Console.WriteLine("Henüz randevu yok.");
+    }
+
+    // ADIM 12: Hasta numarasıyla arama
+    static void HastaAra()
+    {
+        Console.WriteLine("\n--- Hasta Ara ---");
+        int hastaNo = SayiOku("Hasta numarası: ", 1, int.MaxValue);
+        int idx = HastaIndeksiBul(hastaNo);
+        if (idx == -1)
+        {
+            Console.WriteLine("Hasta bulunamadı.");
+            return;
+        }
+
+        Console.WriteLine($"Ad: {hastaAdlari[idx]}");
+        Console.WriteLine($"Yaş: {hastaYaslari[idx]}");
+        Console.WriteLine($"Numara: {hastaNumaralari[idx]}");
+        Console.WriteLine($"Kayıtta seçilen poliklinik: {hastaPoliklinikleri[idx]}");
+
+        bool randevuVar = false;
+        for (int p = 0; p < poliklinikler.Length; p++)
+        {
+            for (int s = 0; s < KONTENJAN; s++)
+            {
+                if (slotHasta[p, s] == hastaNo && slotDurum[p, s] != 0)
+                {
+                    randevuVar = true;
+                    Console.WriteLine($"Randevu: {poliklinikler[p]} / {doktorlar[p]} / {saatler[s]} [{DurumMetni(slotDurum[p, s])}]");
+                }
+            }
+        }
+        if (!randevuVar) Console.WriteLine("Bu hastanın randevusu yok.");
+    }
+
+    // ADIM 13: İptal edilince saat tekrar müsait olur
+    static void RandevuIptalEt()
+    {
+        Console.WriteLine("\n--- Randevu İptal ---");
+        int hastaNo = SayiOku("Hasta numarası: ", 1, int.MaxValue);
+        if (HastaIndeksiBul(hastaNo) == -1)
+        {
+            Console.WriteLine("Hasta bulunamadı.");
+            return;
+        }
+
+        int poli = PoliklinikSec();
+        int s = AktifRandevuBul(poli, hastaNo);
+        if (s == -1)
+        {
+            Console.WriteLine("Bu poliklinikte aktif randevu bulunamadı.");
+            return;
+        }
+
+        slotHasta[poli, s] = 0;
+        slotDurum[poli, s] = 0; // saat tekrar müsait
+        iptalEdilen++;
+        Console.WriteLine($"{saatler[s]} randevusu iptal edildi, saat tekrar müsait.");
+    }
+
+    // ADIM 14-15: Sıradaki hastayı çağır ve tamamlandı işaretle
+    static void SiradakiniCagir()
+    {
+        Console.WriteLine("\n--- Sıradaki Hasta ---");
+        int poli = PoliklinikSec();
+
+        // Saatler sıralı olduğu için ilk aktif randevu sıradaki hastadır
+        for (int s = 0; s < KONTENJAN; s++)
+        {
+            if (slotDurum[poli, s] == 1)
+            {
+                int idx = HastaIndeksiBul(slotHasta[poli, s]);
+                Console.WriteLine($"Sıradaki hasta: {hastaAdlari[idx]} (No: {slotHasta[poli, s]}) - Saat {saatler[s]}");
+                Console.WriteLine($"{doktorlar[poli]} muayene odasına bekleniyor.");
+                slotDurum[poli, s] = 2; // tamamlandı
+                tamamlanan++;
+                Console.WriteLine("Randevu 'Tamamlandı' olarak işaretlendi.");
+                return;
+            }
+        }
+        Console.WriteLine("Bu poliklinikte bekleyen hasta yok.");
+    }
+
+    // ADIM 16 + EK GÖREV
+    static void GunlukRapor()
+    {
+        Console.WriteLine("\n===== GÜNLÜK RAPOR =====");
+        Console.WriteLine($"Toplam kayıtlı hasta : {hastaNumaralari.Count}");
+        Console.WriteLine($"Alınan randevu       : {toplamRandevu}");
+        Console.WriteLine($"İptal edilen randevu : {iptalEdilen}");
+        Console.WriteLine($"Tamamlanan muayene   : {tamamlanan}");
+
+        Console.WriteLine("\n--- Doktor Doluluk Oranları ---");
+        double enYuksek = -1;
+        int enYogun = 0;
+        for (int p = 0; p < poliklinikler.Length; p++)
+        {
+            int dolu = DoluSlotSay(slotDurum, p);
+            double oran = dolu * 100.0 / KONTENJAN;
+            Console.WriteLine($"{poliklinikler[p],-12} {doktorlar[p],-18} {dolu}/{KONTENJAN}  %{oran:F1}");
+            if (oran > enYuksek)
+            {
+                enYuksek = oran;
+                enYogun = p;
+            }
+        }
+
+        if (enYuksek > 0)
+            Console.WriteLine($"\nEn yoğun poliklinik: {poliklinikler[enYogun]} (%{enYuksek:F1})");
+        else
+            Console.WriteLine("\nHenüz yoğunluk verisi yok.");
+    }
+
+    // Diziler referans tipidir: tablo kopyalanmaz, aynı dizi gönderilir
+    static int DoluSlotSay(int[,] tablo, int poli)
+    {
+        int sayac = 0;
+        for (int s = 0; s < KONTENJAN; s++)
+        {
+            if (tablo[poli, s] != 0) sayac++;
+        }
+        return sayac;
+    }
+}
