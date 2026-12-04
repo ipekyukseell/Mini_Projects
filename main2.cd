@@ -1,0 +1,357 @@
+
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+class Program
+{
+    // ========================================================================
+    // ADIM 1: VERİ YAPILARI
+    // ========================================================================
+
+    static string[] kategoriler = { "Yemek", "Ulaşım", "Alışveriş", "Fatura", "Diğer" };
+
+    static List<decimal> tutarlar = new List<decimal>();   // harcama tutarları
+    static List<int> kategoriNolari = new List<int>();     // kategori numaraları (1-5)
+    static List<string> aciklamalar = new List<string>();  // harcama açıklamaları
+
+    // ========================================================================
+    // ADIM 2: GÜVENLİ GİRİŞ METOTLARI
+    // ========================================================================
+
+    // Sıfırdan büyük geçerli bir decimal girilene kadar tekrar tekrar sorar.
+    // Hem bütçe hem harcama tutarı için kullanılır (kod tekrarını önler).
+    static decimal OkuPozitifDecimal(string mesaj)
+    {
+        while (true) 
+        {
+            Console.Write(mesaj);
+            string giris = Console.ReadLine();
+
+            // TryParse: "abc" yazılırsa program çökmez, false döner.
+            // out decimal sonuc: dönüştürülen değeri sonuc'a yazar.
+            // sonuc > 0 : "tutar sıfırdan büyük olmalı" şartı.
+            if (decimal.TryParse(giris, out decimal sonuc) && sonuc > 0)
+            {
+                return sonuc; 
+            }
+
+            Console.WriteLine("Hata: Lütfen sıfırdan büyük geçerli bir sayı girin.\n");
+        }
+    }
+
+    // Kategorileri listeler ve 1-5 arası geçerli bir kategori numarası alır.
+    static int OkuKategori()
+    {
+        Console.WriteLine("Kategoriler:");
+        for (int i = 0; i < kategoriler.Length; i++)
+        {
+            Console.WriteLine($"  {i + 1}) {kategoriler[i]}");
+        }
+
+        while (true)
+        {
+            Console.Write("Kategori numarası (1-5): ");
+
+            // Hem sayı olmalı hem 1 ile 5 arasında olmalı
+            if (int.TryParse(Console.ReadLine(), out int no) && no >= 1 && no <= 5)
+            {
+                return no;
+            }
+
+            Console.WriteLine("Hata: 1 ile 5 arasında bir sayı girin.\n");
+        }
+    }
+
+    // ========================================================================
+    // ADIM 3: HARCAMA EKLEME VE LİSTELEME
+    // ========================================================================
+
+    static void HarcamaEkle()
+    {
+        Console.WriteLine("\n--- Harcama Ekle ---");
+
+        
+        decimal tutar = OkuPozitifDecimal("Tutar: ");
+
+        
+        int kategoriNo = OkuKategori();
+
+       
+        string aciklama;
+        while (true)
+        {
+            Console.Write("Açıklama: ");
+            aciklama = Console.ReadLine();
+
+            // IsNullOrWhiteSpace: hem "" hem de sadece boşluk ("   ") girişini yakalar
+            if (!string.IsNullOrWhiteSpace(aciklama))
+                break; 
+
+            Console.WriteLine("Hata: Açıklama boş olamaz.\n");
+        }
+
+        // Üç listeye AYNI SIRADA ekliyoruz ki indeksler eşleşsin
+        tutarlar.Add(tutar);
+        kategoriNolari.Add(kategoriNo);
+        aciklamalar.Add(aciklama.Trim()); 
+        Console.WriteLine("Harcama eklendi.");
+    }
+
+    static void HarcamalariListele()
+    {
+        Console.WriteLine("\n--- Tüm Harcamalar ---");
+
+        
+        if (tutarlar.Count == 0)
+        {
+            Console.WriteLine("Henüz harcama yok.");
+            return;
+        }
+
+        // for kullanıyoruz çünkü aynı anda ÜÇ listeye aynı indeksle erişiyoruz.
+        // (foreach tek bir liste üzerinde gezmek için uygundur.)
+        for (int i = 0; i < tutarlar.Count; i++)
+        {
+            // Kategori no 1-5 olduğu için diziden okurken 1 çıkarıyoruz
+            string kategoriAdi = kategoriler[kategoriNolari[i] - 1];
+
+            // :N2 -> binlik ayraçlı, 2 ondalık basamaklı yazdırır
+            Console.WriteLine($"{i + 1}. [{kategoriAdi}] {aciklamalar[i]} - {tutarlar[i]:N2} TL");
+        }
+
+        Console.WriteLine($"Toplam: {Toplam(tutarlar):N2} TL");
+    }
+
+    // ========================================================================
+    // ADIM 4: TOPLAM, FİLTRELEME, EN YÜKSEK / EN DÜŞÜK
+    // ========================================================================
+
+    // Verilen listedeki tüm değerlerin toplamını hesaplar.
+    // REFERANS TİPİ: liste kopyalanmaz, metot aynı listeyi görür (hızlıdır).
+    // Biz burada sadece okuyoruz; liste.Add() yapsaydık orijinal liste de değişirdi.
+    static decimal Toplam(List<decimal> liste)
+    {
+        decimal toplam = 0;
+        foreach (decimal deger in liste) // Her elemanı sırayla gez
+        {
+            toplam += deger;          
+        }
+        return toplam;
+    }
+
+    // Seçilen kategoriye ait harcamaların İNDEKSLERİNİ döndürür.
+    // Değer yerine indeks döndürürüz, çünkü indeks ile tutara, açıklamaya
+    // ve kategoriye (üç listenin hepsine) ulaşabiliriz.
+    static List<int> KategoriyeGoreFiltrele(int kategoriNo)
+    {
+        List<int> sonuc = new List<int>();
+        for (int i = 0; i < kategoriNolari.Count; i++)
+        {
+            if (kategoriNolari[i] == kategoriNo)
+                sonuc.Add(i);
+                
+        }
+        return sonuc;
+    }
+
+    // Kullanıcıdan kategori alıp o kategorideki harcamaları gösterir
+    static void KategoriyeGoreGoster()
+    {
+        Console.WriteLine("\n--- Kategoriye Göre Harcamalar ---");
+        int kategoriNo = OkuKategori();
+
+        List<int> indeksler = KategoriyeGoreFiltrele(kategoriNo);
+
+        if (indeksler.Count == 0)
+        {
+            Console.WriteLine("Bu kategoride harcama yok.");
+            return;
+        }
+
+        decimal kategoriToplam = 0;
+        foreach (int i in indeksler) // Sadece eşleşen indeksleri gez
+        {
+            Console.WriteLine($"- {aciklamalar[i]}: {tutarlar[i]:N2} TL");
+            kategoriToplam += tutarlar[i];
+        }
+        Console.WriteLine($"{kategoriler[kategoriNo - 1]} toplamı: {kategoriToplam:N2} TL");
+    }
+
+    // En yüksek harcamanın İNDEKSİNİ bulur. Liste boşsa -1 döner ("bulunamadı").
+    static int EnYuksekIndeks()
+    {
+        if (tutarlar.Count == 0) return -1;
+
+        int enIyi = 0; // İlk elemanı "şimdilik en yüksek" kabul et
+        for (int i = 1; i < tutarlar.Count; i++) // 1. indeksten başla
+        {
+            if (tutarlar[i] > tutarlar[enIyi]) // Daha büyük bulursak güncelle
+                enIyi = i;
+        }
+        return enIyi;
+    }
+
+    // En düşük harcamanın İNDEKSİNİ bulur. Mantık aynı, sadece > yerine <.
+    static int EnDusukIndeks()
+    {
+        if (tutarlar.Count == 0) return -1;
+
+        int enIyi = 0;
+        for (int i = 1; i < tutarlar.Count; i++)
+        {
+            if (tutarlar[i] < tutarlar[enIyi])
+                enIyi = i;
+        }
+        return enIyi;
+    }
+
+    static void EnYuksekVeEnDusukGoster()
+    {
+        Console.WriteLine("\n--- En Yüksek / En Düşük Harcama ---");
+
+        int yuksek = EnYuksekIndeks();
+        if (yuksek == -1) // Hiç harcama yoksa
+        {
+            Console.WriteLine("Henüz harcama yok.");
+            return;
+        }
+        int dusuk = EnDusukIndeks();
+
+        Console.WriteLine($"En yüksek: {aciklamalar[yuksek]} ({kategoriler[kategoriNolari[yuksek] - 1]}) - {tutarlar[yuksek]:N2} TL");
+        Console.WriteLine($"En düşük : {aciklamalar[dusuk]} ({kategoriler[kategoriNolari[dusuk] - 1]}) - {tutarlar[dusuk]:N2} TL");
+    }
+
+    // ========================================================================
+    // ADIM 5: BÜTÇE ANALİZİ (+ EK GÖREV)
+    // ========================================================================
+
+    
+    static void ButceAnalizi(decimal butce)
+    {
+        Console.WriteLine("\n--- Bütçe Analizi ---");
+
+        decimal toplam = Toplam(tutarlar);
+
+        decimal yuzde = toplam / butce * 100;
+
+        Console.WriteLine($"Bütçe          : {butce:N2} TL");
+        Console.WriteLine($"Toplam harcama : {toplam:N2} TL");
+        Console.WriteLine($"Harcama oranı  : %{yuzde:F1}"); // F1 -> 1 ondalık basamak
+
+        
+        if (toplam > butce)
+        {
+            Console.WriteLine($"UYARI: Bütçe aşıldı! Aşılan miktar: {toplam - butce:N2} TL");
+        }
+        else if (yuzde >= 80)
+        {
+            Console.WriteLine("UYARI: Bütçenizin %80'ini veya daha fazlasını harcadınız!");
+        }
+        else
+        {
+            Console.WriteLine($"Durum iyi. Kalan bütçe: {butce - toplam:N2} TL");
+        }
+
+        // ---------------- EK GÖREV: Kategori bazlı analiz ----------------
+        if (toplam == 0)
+        {
+            Console.WriteLine("Kategori analizi için harcama ekleyin.");
+            return;
+        }
+
+        Console.WriteLine("\nKategorilerin toplam harcamadaki payı:");
+
+        decimal enCokTutar = -1;  
+        string enCokKategori = "";
+
+        // k = 1..5 arası her kategori için toplam ve yüzde hesapla
+        for (int k = 1; k <= kategoriler.Length; k++)
+        {
+            decimal kategoriToplam = 0;
+            foreach (int i in KategoriyeGoreFiltrele(k))
+            {
+                kategoriToplam += tutarlar[i];
+            }
+
+            // Kategorinin payı = kategori toplamı / genel toplam * 100
+            decimal pay = kategoriToplam / toplam * 100;
+
+            
+            Console.WriteLine($"  {kategoriler[k - 1],-10}: {kategoriToplam,10:N2} TL  (%{pay:F1})");
+
+            // En çok harcanan kategoriyi takip et
+            if (kategoriToplam > enCokTutar)
+            {
+                enCokTutar = kategoriToplam;
+                enCokKategori = kategoriler[k - 1];
+            }
+        }
+
+        Console.WriteLine($"\nEn çok harcama yapılan kategori: {enCokKategori} ({enCokTutar:N2} TL)");
+    }
+
+    // ========================================================================
+    // ADIM 6: MENÜ VE ANA DÖNGÜ
+    // ========================================================================
+
+    static void MenuyuGoster()
+    {
+        Console.WriteLine("\n=========== MENÜ ===========");
+        Console.WriteLine("1) Harcama ekle");
+        Console.WriteLine("2) Harcamaları listele");
+        Console.WriteLine("3) Kategoriye göre harcamaları göster");
+        Console.WriteLine("4) En yüksek / en düşük harcamayı bul");
+        Console.WriteLine("5) Bütçe analizi yap");
+        Console.WriteLine("6) Çıkış");
+        Console.Write("Seçiminiz: ");
+    }
+
+    static void Main()
+    {
+        // Türkçe karakterlerin (ş, ğ, ı, ö...) konsolda düzgün görünmesi için
+        Console.OutputEncoding = Encoding.UTF8;
+
+        Console.WriteLine("=== Kişisel Harcama Analiz Sistemi ===\n");
+
+       
+        decimal butce = OkuPozitifDecimal("Aylık bütçenizi girin (TL): ");
+
+        bool devam = true; 
+
+        // Kullanıcı 6'yı seçene kadar menüyü tekrar tekrar göster
+        while (devam)
+        {
+            MenuyuGoster();
+            string secim = Console.ReadLine();
+
+            // switch-case: menü seçimlerini yönlendirir (if-else zincirinden okunaklı)
+            switch (secim)
+            {
+                case "1":
+                    HarcamaEkle();
+                    break;
+                case "2":
+                    HarcamalariListele();
+                    break;
+                case "3":
+                    KategoriyeGoreGoster();
+                    break;
+                case "4":
+                    EnYuksekVeEnDusukGoster();
+                    break;
+                case "5":
+                    ButceAnalizi(butce);
+                    break;
+                case "6":
+                    devam = false; 
+                    Console.WriteLine("Çıkış yapılıyor. Görüşmek üzere!");
+                    break;
+                default:
+                    
+                    Console.WriteLine("Geçersiz seçim, 1-6 arası girin.");
+                    break;
+            }
+        }
+    }
+}

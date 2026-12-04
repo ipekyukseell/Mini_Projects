@@ -1,0 +1,180 @@
+using System;
+using System.Collections.Generic;
+
+class Program
+{
+    static void Main()
+    {
+        // Adım 1-2
+        string[] filmler = { "Inception", "Interstellar", "Yüzüklerin Efendisi" };
+        double[] fiyatlar = { 150.0, 170.0, 140.0 };
+        int[] rezervasyonSayisi = new int[3];
+
+        // Adım 5
+        const int SATIR = 5;
+        const int SUTUN = 6;
+        int[][,] salonlar = new int[3][,];
+        for (int i = 0; i < salonlar.Length; i++)
+        {
+            salonlar[i] = new int[SATIR, SUTUN];
+        }
+
+        bool yeniIslem = true;
+        while (yeniIslem)
+        {
+            // Adım 3
+            Console.WriteLine("\n=== FİLMLER ===");
+            for (int i = 0; i < filmler.Length; i++)
+            {
+                Console.WriteLine((i + 1) + ". " + filmler[i] + " - " + fiyatlar[i] + " TL");
+            }
+
+            // Adım 4
+            int filmIndex = SayiOku("Hangi filmi izlemek istersiniz? (1-3): ", 1, 3) - 1;
+            int[,] salon = salonlar[filmIndex];
+
+            // Adım 9
+            int biletSayisi = SayiOku("Kaç bilet almak istiyorsunuz? ", 1, SATIR * SUTUN);
+            double toplamTutar = 0;
+            List<string> secilenKoltuklar = new List<string>();
+
+            for (int bilet = 1; bilet <= biletSayisi; bilet++)
+            {
+                Console.WriteLine("\n--- " + bilet + ". bilet ---");
+
+                // Adım 6
+                SalonuGoster(salon, SATIR, SUTUN);
+
+                // Adım 7-8
+                int satir;
+                int sutun;
+                while (true)
+                {
+                    satir = SayiOku("Satır numarası (1-" + SATIR + "): ", 1, SATIR) - 1;
+                    sutun = SayiOku("Sütun numarası (1-" + SUTUN + "): ", 1, SUTUN) - 1;
+
+                    if (salon[satir, sutun] == 1)
+                    {
+                        Console.WriteLine("HATA: Bu koltuk dolu! Lütfen başka bir koltuk seçin.\n");
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                salon[satir, sutun] = 1;
+                rezervasyonSayisi[filmIndex]++;
+                secilenKoltuklar.Add("Satır " + (satir + 1) + " - Sütun " + (sutun + 1));
+
+                // Adım 10-11
+                double biletFiyati = fiyatlar[filmIndex];
+                bool turSecildi = false;
+                while (!turSecildi)
+                {
+                    Console.Write("Bilet türü (1: Tam, 2: Öğrenci): ");
+                    string tur = Console.ReadLine();
+
+                    switch (tur)
+                    {
+                        case "1":
+                            toplamTutar += biletFiyati;
+                            turSecildi = true;
+                            break;
+                        case "2":
+                            toplamTutar += biletFiyati * 0.80;
+                            turSecildi = true;
+                            break;
+                        default:
+                            Console.WriteLine("Geçersiz seçim, tekrar deneyin.");
+                            break;
+                    }
+                }
+            }
+
+            // Adım 12
+            Console.WriteLine("\n========== ÖZET ==========");
+            Console.WriteLine("Film: " + filmler[filmIndex]);
+            Console.WriteLine("Seçilen koltuklar:");
+            foreach (string koltuk in secilenKoltuklar)
+            {
+                Console.WriteLine("  - " + koltuk);
+            }
+            Console.WriteLine("Toplam tutar: " + toplamTutar.ToString("F2") + " TL");
+
+            // Ek görev: doluluk oranı
+            Console.WriteLine("Salon doluluk oranı: %" + DolulukOrani(salon, SATIR, SUTUN).ToString("F1"));
+            Console.WriteLine("==========================");
+
+            Console.Write("\nYeni bir işlem yapmak ister misiniz? (e/h): ");
+            yeniIslem = Console.ReadLine().Trim().ToLower() == "e";
+        }
+
+        // Ek görev: en çok rezervasyon yapılan film
+        int enCokIndex = 0;
+        for (int i = 1; i < rezervasyonSayisi.Length; i++)
+        {
+            if (rezervasyonSayisi[i] > rezervasyonSayisi[enCokIndex])
+            {
+                enCokIndex = i;
+            }
+        }
+
+        if (rezervasyonSayisi[enCokIndex] == 0)
+        {
+            Console.WriteLine("\nHenüz rezervasyon yapılmadı.");
+        }
+        else
+        {
+            Console.WriteLine("\nEn çok rezervasyon yapılan film: " + filmler[enCokIndex]
+                              + " (" + rezervasyonSayisi[enCokIndex] + " bilet)");
+        }
+    }
+
+    static void SalonuGoster(int[,] salon, int satirSayisi, int sutunSayisi)
+    {
+        Console.WriteLine("\n           Sütun: 1 2 3 4 5 6");
+        for (int i = 0; i < satirSayisi; i++)
+        {
+            Console.Write("Satır " + (i + 1) + ":          ");
+            for (int j = 0; j < sutunSayisi; j++)
+            {
+                Console.Write(salon[i, j] + " ");
+            }
+            Console.WriteLine();
+        }
+        Console.WriteLine("(0 = boş, 1 = dolu)\n");
+    }
+
+    static double DolulukOrani(int[,] salon, int satirSayisi, int sutunSayisi)
+    {
+        int dolu = 0;
+        for (int i = 0; i < satirSayisi; i++)
+        {
+            for (int j = 0; j < sutunSayisi; j++)
+            {
+                if (salon[i, j] == 1)
+                {
+                    dolu++;
+                }
+            }
+        }
+        return dolu * 100.0 / (satirSayisi * sutunSayisi);
+    }
+
+    static int SayiOku(string mesaj, int min, int max)
+    {
+        while (true)
+        {
+            Console.Write(mesaj);
+            string giris = Console.ReadLine();
+
+            if (int.TryParse(giris, out int sayi) && sayi >= min && sayi <= max)
+            {
+                return sayi;
+            }
+
+            Console.WriteLine("Lütfen " + min + " ile " + max + " arasında bir sayı girin.");
+        }
+    }
+}
